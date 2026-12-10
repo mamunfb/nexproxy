@@ -34,8 +34,8 @@
 - [x] JPG/PNG/WEBP, সর্বোচ্চ ৫ MB payment proof private `payment-proofs` Storage bucket-এ রাখা হয়; customer কেবল নিজের order-এর proof জমা দিতে পারে।
 - [x] `proxy_inventory`, `proxy_assignments`, `proxy_fulfillments`, `payment_settings`, `admin_activity_log` ও `payment_proofs` schema, RLS এবং admin-only RPC তৈরি হয়েছে; admin email `mamunfb13@gmail.com` ছাড়া admin mutations অনুমোদিত নয়।
 - [x] `verify_payment`, `create_proxy_assignment`, `extend_proxy_assignment`, `get_admin_fulfillment_status`, `get_admin_payment_settings`, `repair_proxy_fulfillment`, `replace_proxy_assignment` ও `update_payment_settings` চালু হয়েছে। Assignment-এর আগে payment verify থাকতে হবে এবং proxy inventory-তে AVAILABLE record থাকতে হবে।
-- [x] Live Edge Function-এ public payment-settings action HTTP 200 দিয়েছে; production order/payment/proxy data পরিবর্তন করা হয়নি।
-- [ ] বাস্তব signed-in customer ও admin session দিয়ে সম্পূর্ণ order → payment → verification → inventory assignment → fulfillment flow-র authenticated E2E এখনও পরীক্ষা করা বাকি।
+- [x] Live payment-settings action HTTP 200 দিয়েছে। Production-এ কোনো payment method enabled নেই, তাই paid checkout-এ payment instructions unavailable দেখায়; কোনো wallet বা payment setting বদলানো হয়নি।
+- [x] 2026-12-10-এ authenticated no-money test-এ payment submission, admin verification, dummy inventory assignment ও Telegram delivery যাচাই করা হয়েছে। বিস্তারিত End-to-end test status-এ আছে।
 
 ## Brevo transactional email
 
@@ -47,12 +47,15 @@
 - [x] `transactional_email_events` private deduplication table যোগ; customer/admin authorization server-এ যাচাই হয়, email-এ proxy credential বা payment proof অন্তর্ভুক্ত হয় না।
 - [x] Updated `dynamic-action` ও `send-auth-email` deploy; unauthenticated order-email request 401 দিয়েছে, এবং function endpoints active আছে।
 - [x] Test inbox-এ Brevo delivery যাচাই হয়েছে। Supabase confirmation link-এর জন্য signup action `type=email`-এ map করার fix deploy করা হয়েছে; temporary test account-এর confirmation ও sign-in timestamp 2026-11-02 00:49:10 UTC-এ রেকর্ড হয়েছে।
-- [ ] 2026-11-04 23:27 UTC-এ admin inbox-এ password-recovery request HTTP 200 দিয়েছে; প্রকৃত inbox delivery এখনও দেখা হয়নি। Customer order/payment notices ও admin verification/assignment notices-এর inbox delivery-ও আলাদাভাবে পরীক্ষা বাকি।
+- [x] 2026-12-10 E2E-তে `payment_submitted`, `payment_verified` ও `proxy_assigned` transactional email call-গুলো `emailSent=true` ফিরিয়েছে।
+- [ ] এই তিনটি notice এবং `order_received`-এর প্রকৃত inbox delivery আলাদাভাবে নিশ্চিত করা বাকি।
 
 ## End-to-end test status
 
-- [ ] Production-এ বর্তমানে কোনো order বা AVAILABLE proxy inventory record ছিল না (সর্বশেষ read-only যাচাই); এখনও কোনো test order, payment proof বা proxy inventory row তৈরি করা হয়নি।
-- [ ] Full customer order → fake/test payment → admin verification → dummy inventory assignment → fulfillment flow পরীক্ষা ও শেষে শুধু test records cleanup বাকি। কোনো বাস্তব টাকা বা proxy credential ব্যবহার করা যাবে না।
+- [x] 2026-12-10-এ Starter test order-টি normal order/review flow দিয়ে তৈরি হয়েছিল। Paid UI-তে payment instructions unavailable থাকায় authenticated payment API-তে স্পষ্ট `NO-FUNDS` test reference ব্যবহার করা হয়েছে; কোনো টাকা বা screenshot পাঠানো হয়নি।
+- [x] Admin `verify_payment`, একটিমাত্র dummy inventory assignment এবং `proxy_assigned` notification সফল হয়েছে। Telegram delivery event `SENT` হয়েছে প্রথম চেষ্টায়। Test proxy ছিল nonfunctional `example.invalid` address।
+- [x] Test order, assignment, fulfillment, Telegram/email events, payment proof rows, test activity-log entries এবং dummy inventory cleanup করা হয়েছে। শেষে মোট order count 3; test rows 0। আগের তিনটি order পরিবর্তন করা হয়নি।
+- [ ] Paid customer checkout চালুর আগে বৈধ payment method configure ও enable করতে হবে। কোনো বাস্তব payment পাঠানো হয়নি।
 
 ## Telegram verified contact ও proxy delivery
 
@@ -61,9 +64,10 @@
 - [x] Account/Profile-এ 10 মিনিটের secure Telegram link, status polling ও admin activation control যোগ হয়েছে; order review-তে verification status দেখায়। Proxy details শুধু linked private chat-এ পাঠানোর code `dynamic-action`-এ যোগ হয়েছে।
 - [x] Telegram setup নির্দেশিকা তৈরি: `TELEGRAM_DELIVERY_SETUP_BN.md`।
 - [x] 2026-11-07-এ `TELEGRAM_BOT_TOKEN` ও `TELEGRAM_BOT_USERNAME` Supabase Edge Function Secrets-এ server-side যোগ হয়েছে; bot username `NexProxyDeliveryBot`। Secret value কোনো source file, Git বা এই status note-এ রাখা হয়নি।
-- [ ] Admin Account/Profile থেকে bot configuration যাচাই, webhook registration ও mandatory order verification activate করতে হবে। এই browser session-এ admin sign-in ছিল না; তাই activation করা হয়নি এবং `telegram_required` default `false` রাখা হয়েছে।
-- [ ] Admin-এর Telegram account linking এবং test order → test payment → admin verification → dummy proxy assignment → bot delivery E2E পরীক্ষা ও test-data cleanup বাকি।
+- [x] Admin Account/Profile-এ Telegram verified এবং `telegram_required=true`; live database-এ `orders_require_telegram_contact` trigger active, যা required flag, verified timestamp ও chat ID পরীক্ষা করে।
+- [x] Admin-এর verified private chat-এ test proxy message সফলভাবে পাঠানো হয়েছে। Telegram event `SENT` হয়েছে; exact test order ও dummy inventory পরে মুছে ফেলা হয়েছে।
 - [x] Telegram delivery-সহ `dynamic-action` deploy, GitHub `main` sync এবং Cloudflare Workers frontend publish হয়েছে। Live `/account/`, `/order/`, `/order/review/` ও account JS-এ Telegram UI marker HTTP 200 দিয়েছে; unauthenticated contact API HTTP 401 দিয়ে প্রত্যাখ্যান করেছে।
+- [ ] Review page-এ Telegram status request ব্যর্থ হলে Confirm button এখনো UI-তে unlock হয়; database trigger insert আটকে দেয়। UI-তে fail-closed বার্তা দেখানোর উন্নতি বাকি।
 
 ## WhatsApp phone OTP (inactive alternative)
 
