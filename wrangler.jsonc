@@ -3,9 +3,27 @@
   "name": "nexproxy",
   "main": "./cloudflare/worker.mjs",
   "compatibility_date": "2026-10-28",
-  "compatibility_flags": ["nodejs_compat"],
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
   "assets": {
     "directory": "./public",
     "binding": "ASSETS"
+  },
+  "vars": {
+    "NEXPROXY_LIVE_CHAT_ENABLED": "true",
+    "SUPPORT_CHAT_CLEANUP_ENABLED": "true",
+    "SUPPORT_CHAT_CLEANUP_URL": "https://mviohrcnkxodltwjqvyy.supabase.co/functions/v1/support-chat-cleanup"
+  },
+  "secrets": {
+    "required": [
+      "IPINFO_API_TOKEN",
+      "SUPPORT_CHAT_CLEANUP_SECRET"
+    ]
+  },
+  "triggers": {
+    "crons": [
+      "* * * * *"
+    ]
   }
 }
